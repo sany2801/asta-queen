@@ -9,7 +9,7 @@
     "lint": "oxlint",
     "preview": "vite preview",
     "test:mobile": "node scripts/check-mobile.mjs",
-    "build:pages": "vite build --base=/asta-queen/",
+    "build:pages": "vite build --base=/",
     "deploy:pages": "npm run build:pages && gh-pages -d dist"
   },
   "dependencies": {
