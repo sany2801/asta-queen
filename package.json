@@ -9,12 +9,15 @@
     "lint": "oxlint",
     "preview": "vite preview",
     "test:mobile": "node scripts/check-mobile.mjs",
-    "build:pages": "vite build --base=/",
-    "deploy:pages": "npm run build:pages && gh-pages -d dist"
+    "build:pages": "vite build --mode cloud --base=/",
+    "deploy:pages": "npm run build:pages && gh-pages -d dist",
+    "build:domain": "vite build --base=/",
+    "build:cloud": "vite build --mode cloud --base=/"
   },
   "dependencies": {
     "@fontsource/dm-sans": "^6.0.0",
     "@fontsource/playfair-display": "^6.0.0",
+    "@supabase/supabase-js": "^2.121.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-router-dom": "^7.18.8"

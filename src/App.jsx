@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { BrowserRouter, HashRouter, Link, NavLink, Route, Routes, useLocation, useParams, useSearchParams } from 'react-router-dom'
-import { categories, imageUrl, products } from './data'
+import { categories, imageUrl, products, loadCatalog } from './data'
+import { cloudMode } from './cloud-catalog'
 import './App.css'
 import './mobile.css'
 
@@ -154,9 +155,9 @@ function Catalog(props) {
             {categories.map((c) => <label key={c}><input type="radio" name="category" checked={category === c} onChange={() => changeCategory(c)}/>{c}</label>)}
           </div>
           <h3>Материал</h3>
-          {['Эпоксидная смола', 'Нержавеющая сталь', 'Позолота'].map((m) => <label key={m}><input type="checkbox" checked={material === m} onChange={() => setMaterial(material === m ? '' : m)}/>{m}</label>)}
+          {[...new Set(products.map((p) => p.material).filter(Boolean))].map((m) => <label key={m}><input type="checkbox" checked={material === m} onChange={() => setMaterial(material === m ? '' : m)}/>{m}</label>)}
           <h3>Цвет</h3>
-          {['Прозрачный', 'Шампань', 'Розовый', 'Зелёный', 'Синий'].map((c) => <label key={c}><input type="checkbox" checked={color === c} onChange={() => setColor(color === c ? '' : c)}/>{c}</label>)}
+          {[...new Set(products.map((p) => p.color).filter(Boolean))].map((c) => <label key={c}><input type="checkbox" checked={color === c} onChange={() => setColor(color === c ? '' : c)}/>{c}</label>)}
           <button className="button" onClick={reset}>Сбросить фильтры</button>
         </aside>
         {filtered.length ? <ProductGrid items={filtered} {...props}/> : <div className="empty"><p>По этим фильтрам украшений нет.</p><button className="button" onClick={reset}>Сбросить фильтры</button></div>}
@@ -171,7 +172,7 @@ function ProductPage({ favorites, toggleFavorite }) {
   const [selected, setSelected] = useState(0)
   const [inquiry, setInquiry] = useState(false)
   if (!product) return <NotFound/>
-  const gallery = id === 'tsvetenie' ? ['flower-main', 'flower-detail', 'flower-side', 'flower-worn', 'flower-pair'] : [product.image]
+  const gallery = product.images?.length ? product.images : [product.image].filter(Boolean)
   return <main className="section product-page">
     <div className="product-detail">
       <div className="gallery">
@@ -180,9 +181,9 @@ function ProductPage({ favorites, toggleFavorite }) {
       </div>
       <div className="product-info">
         <p className="eyebrow">{product.category}</p><h1>{product.name}</h1><p className="detail-price">{product.price} BYN</p>
-        <p>Украшение ручной работы с настоящими цветами, бережно заключёнными в прозрачную эпоксидную смолу.</p>
+        <p>{product.description}</p>
         <dl><div><dt>Материал</dt><dd>{product.material}</dd></div><div><dt>Цвет</dt><dd>{product.color}</dd></div></dl>
-        <details><summary>Описание и материалы</summary><p>Каждое украшение создаётся вручную. Рисунок цветов может немного отличаться.</p></details>
+        <details><summary>Описание и материалы</summary><p>{product.description}</p></details>
         <details><summary>Уход за украшением</summary><p>Храните украшение в сухом месте и берегите от прямого солнца. <Link to="/care">Подробнее об уходе</Link></p></details>
         <details><summary>Упаковка</summary><p>Украшение можно хранить в мягком мешочке.</p></details>
         <div className="detail-actions"><button className="button filled" onClick={() => setInquiry(!inquiry)}>Уточнить наличие</button><button className="button" onClick={() => toggleFavorite(id)}>{favorites.includes(id) ? 'В избранном' : 'В избранное'}</button></div>
@@ -237,15 +238,48 @@ function NotFound() {
   return <main className="section empty"><h1>Страница не найдена</h1><Link className="button" to="/">На главную</Link></main>
 }
 
-const AppRouter = import.meta.env.BASE_URL === '/' ? BrowserRouter : HashRouter
+const AppRouter = import.meta.env.PROD ? HashRouter : BrowserRouter
 
 function App() {
+  const [catalogReady, setCatalogReady] = useState(!cloudMode)
+  const [catalogError, setCatalogError] = useState('')
+  const [, refreshCatalogView] = useState(0)
+  useEffect(() => {
+    if (!cloudMode) return
+    let active = true
+    let loading = false
+    const refresh = async () => {
+      if (loading) return
+      loading = true
+      try {
+        await loadCatalog()
+        if (active) {
+          setCatalogError('')
+          setCatalogReady(true)
+          refreshCatalogView(value => value + 1)
+        }
+      } catch (error) {
+        if (active) setCatalogError(error.message)
+      } finally {
+        loading = false
+      }
+    }
+    refresh()
+    const timer = window.setInterval(refresh, 60000)
+    window.addEventListener('focus', refresh)
+    return () => {
+      active = false
+      window.clearInterval(timer)
+      window.removeEventListener('focus', refresh)
+    }
+  }, [])
   const [favorites, setFavorites] = useState(() => {
     try { const saved = JSON.parse(localStorage.getItem('asta-queen-favorites') || '[]'); return Array.isArray(saved) ? saved : [] } catch { return [] }
   })
   useEffect(() => { localStorage.setItem('asta-queen-favorites', JSON.stringify(favorites)) }, [favorites])
   const toggleFavorite = (id) => setFavorites((current) => current.includes(id) ? current.filter((value) => value !== id) : [...current, id])
   const props = { favorites, toggleFavorite }
+  if (!catalogReady) return <main className="section"><p>{catalogError || 'Загрузка каталога…'}</p></main>
   return <AppRouter><ScrollToTop/><Header favorites={favorites}/>
     <Routes>
       <Route path="/" element={<Home {...props}/>}/>
@@ -261,5 +295,6 @@ function App() {
 }
 
 export default App
+
 
 

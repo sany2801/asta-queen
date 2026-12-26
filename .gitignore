@@ -28,3 +28,6 @@ work/
 
 # Local tool files
 .lh/
+
+# Local catalog data
+/src/catalog.json
